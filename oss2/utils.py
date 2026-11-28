@@ -813,7 +813,7 @@ def date_to_iso8601(d):
 
 def iso8601_to_date(time_string):
     timestamp = iso8601_to_unixtime(time_string)
-    return datetime.date.fromtimestamp(timestamp)
+    return datetime.date(*time.gmtime(timestamp)[:3])
 
 
 def makedir_p(dirpath):
