@@ -175,13 +175,14 @@ class SizedFileAdapter(object):
         if self.offset >= self.size:
             return ''
 
-        if (amt is None or amt < 0) or (amt + self.offset >= self.size):
-            data = self.file_object.read(self.size - self.offset)
-            self.offset = self.size
-            return data
+        if amt is None or amt < 0:
+            amt = self.size - self.offset
+        else:
+            amt = min(amt, self.size - self.offset)
 
-        self.offset += amt
-        return self.file_object.read(amt)
+        data = self.file_object.read(amt)
+        self.offset += len(data)
+        return data
 
     @property
     def len(self):
