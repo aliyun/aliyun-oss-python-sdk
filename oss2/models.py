@@ -245,6 +245,10 @@ class GetObjectResult(HeadObjectResult):
         self.__crc_enabled = crc_enabled
         self.__crypto_provider = crypto_provider
 
+        # requests 自动解压 gzip，响应头中的长度不能用作解压后数据的读取上限。
+        if self.headers.get('Content-Encoding', '').lower() == 'gzip':
+            self.content_length = None
+
         self.content_range = _hget(resp.headers, 'Content-Range')
         if self.content_range:
             byte_range = self._parse_range_str(self.content_range)

@@ -1,11 +1,14 @@
 # -*- coding: utf-8 -*-
 
+import gzip
 import os
+import requests
 import oss2
 
 from functools import partial
 from oss2 import to_string
 from mock import patch
+from requests.packages.urllib3.response import HTTPResponse
 
 from unittests.common import *
 
@@ -314,6 +317,54 @@ Server: AliyunOSS'''
 
         with open(filename, 'rb') as f:
             self.assertEqual(content, f.read())
+
+    @patch('requests.Session.request')
+    def test_get_stored_gzip_to_file(self, request):
+        content = b'hello world!' * 8000
+        buf = io.BytesIO()
+        with gzip.GzipFile(fileobj=buf, mode='wb') as f:
+            f.write(content)
+        encoded = buf.getvalue()
+
+        def response(*args, **kwargs):
+            resp = requests.Response()
+            resp.status_code = 200
+            resp.headers.update({
+                'Content-Encoding': 'gzip',
+                'Content-Length': str(len(encoded)),
+                'x-oss-hash-crc64ecma': str(calc_crc(encoded)),
+            })
+            resp.raw = HTTPResponse(body=io.BytesIO(encoded), headers=resp.headers, preload_content=False)
+            return resp
+
+        request.side_effect = response
+        filename = self.tempname()
+        result = bucket().get_object_to_file('gzip-object', filename)
+        self.assertIsNone(result.content_length)
+        self.assertEqual(result.headers['Content-Length'], str(len(encoded)))
+        self.assertEqual(result.client_crc, calc_crc(content))
+        self.assertEqual(result.server_crc, calc_crc(encoded))
+        with open(filename, 'rb') as f:
+            self.assertEqual(f.read(), content)
+
+        progress = []
+        url_file = self.tempname()
+        bucket().get_object_with_url_to_file(
+            'http://example.com/gzip-object', url_file,
+            progress_callback=lambda done, total: progress.append((done, total)))
+        with open(url_file, 'rb') as f:
+            self.assertEqual(f.read(), content)
+        self.assertEqual(progress[-1], (len(content), None))
+
+    @patch('oss2.Session.do_request')
+    def test_get_to_file_rejects_incorrect_crc(self, do_request):
+        content = b'plain text'
+        _, response = make_get_object(content)
+        response = response.replace('Content-Type:', 'x-oss-hash-crc64ecma: 0\nContent-Type:')
+        mock_response(do_request, response)
+
+        with self.assertRaises(oss2.exceptions.InconsistentError):
+            bucket().get_object_to_file('sjbhlsgsbecvlpbf', self.tempname())
 
     @patch('oss2.Session.do_request')
     def test_get_to_file_with_query_parameter(self, do_request):
