@@ -1118,7 +1118,8 @@ class Bucket(_Base):
             else:
                 utils.copyfileobj_and_verify(result, f, result.content_length, request_id=result.request_id)
 
-            if self.enable_crc and byte_range is None:
+            # 已存储的 gzip 对象返回压缩数据的 CRC，不能与解压后的 CRC 比较。
+            if self.enable_crc and byte_range is None and result.headers.get('Content-Encoding', '').lower() != 'gzip':
                 if (headers is None) or ('Accept-Encoding' not in headers) or (headers['Accept-Encoding'] != 'gzip'):
                     utils.check_crc('get', result.client_crc, result.server_crc, result.request_id)
 
