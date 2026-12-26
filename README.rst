@@ -81,6 +81,20 @@ Getting started
     for object_info in oss2.ObjectIterator(bucket):
         print(object_info.key)
 
+To read a UTF-8 CSV object one record at a time in Python 3, use ``codecs`` to
+decode the download stream into lines. ``csv.reader`` handles commas and
+line breaks inside quoted fields.
+
+.. code-block:: python
+
+    import codecs
+    import csv
+
+    result = bucket.get_object('data.csv')
+    lines = codecs.getreader('utf-8-sig')(result)
+    for row in csv.reader(lines):
+        print(row)
+
 For more examples, refer to the code under the "examples" directory. 
 
 Handling errors

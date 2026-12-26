@@ -81,6 +81,18 @@ Python 2.6(不推荐)，2.7，3.3（不推荐），3.4，3.5，3.6
     for object_info in oss2.ObjectIterator(bucket):
         print(object_info.key)
 
+用Python 3逐行读取Bucket中的UTF-8 CSV文件时，可以用 ``codecs`` 将下载的字节流解码为文本行，再交给 ``csv.reader`` 处理带引号的逗号和换行符。
+
+.. code-block:: python
+
+    import codecs
+    import csv
+
+    result = bucket.get_object('data.csv')
+    lines = codecs.getreader('utf-8-sig')(result)
+    for row in csv.reader(lines):
+        print(row)
+
 更多例子请参考examples目录下的代码。
 
 出错处理
